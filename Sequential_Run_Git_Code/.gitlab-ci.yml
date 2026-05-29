@@ -1,0 +1,253 @@
+# A pipeline is composed of independent jobs that run scripts, grouped into stages.
+# Stages run in sequential order, but jobs within stages run in parallel.#
+# For more information, see: https://docs.gitlab.com/ee/ci/yaml/index.html#stages
+#
+# You can copy and paste this template into a new `.gitlab-ci.yml` file.
+# You should not add this template to an existing `.gitlab-ci.yml` file by using the `include:` keyword.
+#
+# To contribute improvements to CI/CD templates, please follow the Development guide at:
+# https://docs.gitlab.com/ee/development/cicd/templates.html
+# This specific template is located at:
+# https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/ci/templates/Getting-Started.gitlab-ci.yml
+#
+# This pipeline is for NMPHOSPATCHAUTOMATION
+# 1) For merge requests and push to main 
+
+stages:
+  - SystemTest
+
+System-test-job:
+  timeout: 45m
+  interruptible: true
+  stage: SystemTest
+  tags: ["SystemTestGitLabRunner"]
+
+  script:
+    - Write-Host "Running System tests for OS Patch Updation (MR / Push)..."
+    - Start-Sleep -Seconds 60
+    - Write-Host "Project directory:"
+    - Write-Host $env:CI_PROJECT_DIR
+    - Write-Host "Current working directory:"
+    - cmd /c cd
+    - Write-Host "Directory content:"
+    - cmd /c dir
+    - python --version    
+
+    - |
+      if ($env:CI_PIPELINE_SOURCE -eq "merge_request_event") {
+
+          Write-Host "Merge Request created. No Tests are executed."
+
+      }
+      elseif ($env:CI_COMMIT_BRANCH -eq "main" -and $env:CI_PIPELINE_SOURCE -eq "push") {
+
+          Write-Host "Main branch push → Running No Tests"
+
+          #$targetFile = "Main_Runner.py"
+          #$matches = Get-ChildItem -Recurse -Filter $targetFile
+
+          #if (-not $matches) {
+              #Write-Error "ERROR: $targetFile not found anywhere in repo"
+              #exit 1
+          #}
+
+          #$filePath = $matches | Select-Object -First 1 -ExpandProperty FullName
+          #Write-Host "Executing $filePath"
+
+          #$dir  = Split-Path $filePath
+          #$name = Split-Path $filePath -Leaf
+
+          #Push-Location $dir
+          #python $name
+
+          #if ($LASTEXITCODE -ne 0) {
+              #Write-Error "Main branch script failed"
+              #Pop-Location
+              #exit 1
+          #}
+
+          #Pop-Location
+          Write-Host "Merge to Main Branch Job finished cleanly."
+      }
+      else {
+          Write-Host "Pipeline source not eligible for execution."
+      }
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"'        
+
+# 2) For scheduled pipelines for FortNight ( 1st and 16th of every month ) and Manual Run with Selected INS
+# =========================================================
+# FORTNIGHT JOB (AUTOMATIC - SCHEDULED)
+# =========================================================
+System-test-job-fortnight:
+  timeout: 45m
+  interruptible: true
+  stage: SystemTest
+  tags: ["SystemTestGitLabRunner"]
+  variables:
+    PYTHONUNBUFFERED: "1"
+  script:
+    - Write-Host "======================================"
+    - Write-Host "   SYSTEM TEST - FORTNIGHT EXECUTION"
+    - Write-Host "======================================"
+    
+    - Start-Sleep -Seconds 60
+    
+    - Write-Host "Project directory:"
+    - Write-Host $env:CI_PROJECT_DIR
+    
+    - Write-Host "Current working directory:"
+    - cmd /c cd
+    
+    - Write-Host "Directory content:"
+    - cmd /c dir
+    
+    - python --version  
+
+    - Write-Host "Running fortnight script..."
+    - python .\run_all_SAME_ORDER_fortnight.py
+
+  rules:
+    # Runs only from schedule
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: always
+
+    - when: never   
+    
+# =========================================================
+# DAILY JOB (MANUAL + INS SELECTION)
+# =========================================================
+
+# ==================== INS DETAILS=========================
+# Vanta/Pain PC INS  : SN Number: NMS505519H
+# Inceptiv/Pain RC INS : SN Number: NNC500298H
+# Intellis INS : SN Number: NME741732H
+# Restore INS : SN Number: NMB709025H
+# Wireless ENS : SN Number: NLJ387366N
+# SynchroMed II Pump : SN Number: NGP005083H
+# SynchroMed III Pump : SN Number: NFY001793H
+# Altaviva INS : SN Number: NTI501973H
+# Percept PC / RC, Activa PC /RC / SC : Percept PC _SN: NPI705951H , Percept RC_SN: NND500395H
+# =========================================================
+
+variables:  
+  INS_SERIAL:
+    value: "None"
+    options:
+      - "None"
+      - "NMS505519H"
+      - "NNC500298H"
+      - "NME741732H"
+      - "NMB709025"
+      - "NLJ387366N"
+      - "NGP005083H"
+      - "NFY001793H"
+      - "NTI501973H"
+      - "NPI705951H"
+      - "NND500395H"
+    description: "Select INS device (Serial Number)"
+    
+  THIRD_PARTY_APPS:
+    value: "VersionPull"
+    options:
+      - "VersionPull"
+      - "No"  
+    description: "Selects the Scripts to Run for Version Pull"
+
+  CONNECTIVITY_TEST_DEVICE:
+    value: "None"
+    options:
+      - "None"
+      - "NMS505519H"
+      - "NNC500298H"
+      - "NME741732H"
+      - "NMB709025"
+      - "NLJ387366N"
+      - "NGP005083H"
+      - "NFY001793H"
+      - "NTI501973H"
+      - "NPI705951H"
+      - "NND500395H"      
+    description: "Selects the Script to Run on INS device"
+    
+  REPORT_GENERATION:
+    value: "NO"
+    options:
+      - "NO"
+      - "YES"
+    description: "Selects the Script to Run for Report Generation"
+    
+  TABLET:
+    value: "A4P"
+    options:
+      - "A4P"
+      - "S5e"
+    description: "Selects the Tablet Type and scripts to run"
+
+System-test-job-nightly:
+  timeout: 45m
+  interruptible: true
+  stage: SystemTest
+  tags: ["SystemTestGitLabRunner"]
+
+  variables:
+    PYTHONUNBUFFERED: "1"
+
+  script:
+    - "Write-Host '======================================'"
+    - "Write-Host '   SYSTEM TEST - NIGHTLY (MANUAL)'"
+    - "Write-Host '======================================'"
+
+    - "Write-Host 'Selected INS Serial: $env:INS_SERIAL'"
+    - "Write-Host 'Ensure correct INS is connected!'"
+
+    - "Start-Sleep -Seconds 60"
+
+    - "Write-Host 'Project directory:'"
+    - "Write-Host $env:CI_PROJECT_DIR"
+
+    - "Write-Host 'Current working directory:'"
+    - "cmd /c cd"
+
+    - "Write-Host 'Directory content:'"
+    - "cmd /c dir"
+
+    - "python --version"
+
+    - Write-Host "Running nightly script..."
+    
+    - |
+        if ($env:TABLET -eq "A4P") {
+
+            python .\run_all_SAME_ORDER_nightly.py `
+                --device $env:INS_SERIAL `
+                --third_party $env:THIRD_PARTY_APPS `
+                --connectivity_device $env:CONNECTIVITY_TEST_DEVICE `
+                --report $env:REPORT_GENERATION `
+                --tablet $env:TABLET
+        }
+        elseif ($env:TABLET -eq "S5e") {
+
+            python .\run_all_SAME_ORDER_S5e_nightly.py `
+                --device $env:INS_SERIAL `
+                --third_party $env:THIRD_PARTY_APPS `
+                --connectivity_device $env:CONNECTIVITY_TEST_DEVICE `
+                --report $env:REPORT_GENERATION `
+                --tablet $env:TABLET
+        }
+        else {
+
+            Write-Host "Unknown tablet type"
+            exit 1
+        }
+
+
+    - "Write-Host 'Completed for $env:INS_SERIAL'"
+    - "Write-Host 'Completed for $env:CONNECTIVITY_TEST_DEVICE'"
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+    - when: never
